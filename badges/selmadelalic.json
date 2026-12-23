@@ -11,8 +11,8 @@
         "url": "https://cloudity.com",
         "course": "https://sfdx-hardis-training.cloudity.com"
       },
-      "issuedOn": "2026-10-24",
-      "issuedAt": "2026-10-24T19:00:44Z",
+      "issuedOn": "2026-12-23",
+      "issuedAt": "2026-12-23T14:49:14Z",
       "evidence": [
         {
           "type": "Repository",
@@ -20,14 +20,14 @@
         },
         {
           "type": "ClaimIssue",
-          "url": "https://github.com/hardisgroupcom/sfdx-hardis-training/issues/294"
+          "url": "https://github.com/hardisgroupcom/sfdx-hardis-training/issues/490"
         }
       ],
       "image": "https://sfdx-hardis-training.cloudity.com/badges/img/selmadelalic-level-1.svg",
       "bannerImage": "https://sfdx-hardis-training.cloudity.com/badges/img/banner-level-1.svg",
       "superbadge": false,
-      "checksPassed": 6,
-      "checksTotal": 6
+      "checksPassed": 9,
+      "checksTotal": 9
     }
   ],
   "trailblazer": "selmadelalic",
