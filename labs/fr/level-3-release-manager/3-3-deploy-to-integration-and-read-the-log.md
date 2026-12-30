@@ -5,7 +5,7 @@ description: "Lisez un log de déploiement sfdx-hardis, trouvez ce qu'un joker .
 level: 3
 lab: 3
 lang: fr
-source_rev: "900bbc36f39d46eaaeeb46cfb9b8cc7c8c52cf84"
+source_rev: "d7a051914c6015dcdb9b9f4e8982065d163031a3"
 screenshots:
   - annotated/vscode/pipeline-config-deployment--delta
   - annotated/vscode/orgs-manager
@@ -21,14 +21,14 @@ depends_on:
   flags: [--move-to-pr, --org-branch]
   config: [useDeltaDeployment, enableDeltaDeploymentBetweenMajorBranches, testLevel, commandsPostDeploy, movedFrom]
   panels: [pipeline, deploymentAction]
-  docs: [salesforce-devops-deploy-major-branches, salesforce-devops-smart-deployment, salesforce-devops-work-on-user-story-deployment-actions]
+  docs: [salesforce-devops-deploy-major-branches, salesforce-devops-smart-deployment, salesforce-devops-work-on-user-story-deployment-actions, salesforce-devops-config-danger-zone]
 ---
 
 # Lab 3.3 - Lire le log de déploiement, et ce que .forceignore lui cache
 
 **Niveau** : 3 Release Manager
 
-**Durée** : ~1 h 15<!-- observed --> (observé : médiane 1 h 18, 14 participants, le plus rapide 22 min)<!-- /observed -->
+**Durée** : ~55 min<!-- observed --> (observé : médiane 57 min, 19 participants, le plus rapide 18 min)<!-- /observed -->
 
 **Vous allez** : lire correctement un log de déploiement, relire une Pull Request dont le contrôle
 échoue sur un champ qui est pourtant dans son diff et trouver le fichier qui le cache, puis
@@ -133,7 +133,9 @@ Vous avez modifié un composant. Lisez maintenant ce que le job a réellement en
 #### Pourquoi
 
 La liste du package, c'est cela le package : sur ce projet chaque déploiement vers `integration`
-envoie le tout, quoi qu'ait dit le diff. Le compteur de composants envoyés du log le dira.
+envoie le tout, quoi qu'ait dit le diff, dès que le diff contient une seule métadonnée. Le compteur
+de composants envoyés du log le dira. Une Pull Request qui ne modifie aucune métadonnée n'en envoie
+aucune : vous en rencontrez une à l'étape 9.
 
 C'est le comportement par défaut, et il vaut la peine de le ressentir une fois avant d'apprendre ce
 qui le corrige.
@@ -144,7 +146,8 @@ Salesforce complet d'un projet mature prend 40 minutes ; un delta en prend 3. La
 l'org doit vraiment être au commit où la pipeline la croit.
 
 Ce projet a le delta désactivé, exprès. `useDeltaDeployment` est absent de
-`config/.sfdx-hardis.yml` : chaque déploiement de ce cours envoie donc le package complet.
+`config/.sfdx-hardis.yml` : chaque déploiement de ce cours qui porte des métadonnées envoie donc le
+package complet.
 
 L'application Helios fait maintenant une soixantaine de composants : un déploiement complet coûte une
 minute et le delta n'économiserait rien tout en ajoutant une façon pour le cours d'échouer de
@@ -167,7 +170,8 @@ pour l'activer.
 Objectif : ce que fait Smart Deploy, distingué de deux choses qu'il ne fait pas.
 
 "Smart Deploy" est le nom de la commande, pas celui d'un filtre. `sf hardis:project:deploy:smart`
-est l'orchestrateur : il décide du package, réutilise un déploiement validé en Quick Deploy quand il
+est l'orchestrateur : il décide du package, laisse les métadonnées de côté quand la Pull Request
+n'en modifie aucune, réutilise un déploiement validé en Quick Deploy quand il
 le peut, lance les actions pre et post déploiement, traduit les erreurs Salesforce en conseils, et
 écrit le commentaire de la Pull Request. Il est intelligent sur le job, pas sur la comparaison
 entre votre repository et l'org composant par composant.
@@ -176,10 +180,9 @@ entre votre repository et l'org composant par composant.
 
 Deux choses qu'on suppose souvent en faire partie et qui n'en font pas partie :
 
-- Rien ne compare chaque composant à l'org pour écarter les identiques. Il existe un mécanisme
-  optionnel qui en fait quelque chose d'approchant, `manifest/packageDeployOnChange.xml`, et il ne
-  regarde jamais que les composants listés dans ce fichier. Le fichier n'existe pas dans ce projet,
-  et il ne fait rien tant qu'il n'existe pas
+- Rien ne compare chaque composant à l'org pour écarter les identiques, sauf si vous le demandez.
+  `manifest/package-deploy-on-change-only.xml` le fait, et il ne regarde jamais que les composants
+  listés dans ce fichier. Le fichier n'existe pas dans ce projet, donc rien n'est comparé ici
 - Le nettoyage n'est pas un filtre de déploiement. Il a tourné sur la machine d'un contributeur,
   au moment du commit. L'étape 3 de la section sous le capot ci-dessous en parle
 
@@ -319,8 +322,8 @@ et le package qu'il a envoyé a été construit ainsi :
    Quand rien dans le package ne correspond à la liste, l'org n'est pas interrogée du tout, et le log le dit. Il est
    limité à sa propre liste et à rien d'autre, et un composant qu'il protège est quand même créé dans
    une org qui ne l'a pas encore
-4. **Le deploy-on-change**, si `manifest/packageDeployOnChange.xml` existe : ces composants, et eux
-   seuls, sont récupérés depuis l'org et comparés, et ceux qui n'ont pas changé sont écartés
+4. **Le deploy-on-change**, si `manifest/package-deploy-on-change-only.xml` existe : ces composants,
+   et eux seuls, sont récupérés depuis l'org et comparés, et les identiques sont écartés
 
 Les étapes 2 et 4 sont désactivées dans ce projet. L'étape 3 s'exécute, et ses lignes `[NoOverwrite]`
 sont dans le log, mais rien de ce que déploie Helios n'est encore dans sa liste : ce que Salesforce
@@ -374,10 +377,14 @@ Mariia a une story faite d'actions de déploiement, sans métadonnées.
 Un contrôle vert prouve moins qu'il n'y paraît : les trois actions ne tournent que pendant le job de
 déploiement, après le merge, donc le contrôle les a sautées.
 
+Sa Pull Request ne modifie aucune métadonnée, donc sfdx-hardis n'en envoie aucune à l'org, ni au
+contrôle ni après le merge : le commentaire du contrôle affiche **Ready to merge into `integration`:
+no metadata to deploy**. Le job de déploiement ne lance que ses actions.
+
 #### Vous devriez voir
 
-- Le job de déploiement au rouge. Les métadonnées sont déployées, puis la première action a échoué,
-  et sfdx-hardis s'est arrêté là : les deux autres n'ont jamais tourné
+- Le job de déploiement au rouge. Il n'a déployé aucune métadonnée et est passé directement à ses
+  actions : la première a échoué, et sfdx-hardis s'est arrêté là. Les deux autres n'ont jamais tourné
 
 ### 10. Lire ce qui a échoué, et ce qui n'a pas tourné
 
@@ -393,8 +400,9 @@ commentaires et dans la DevOps Pipeline.
    System.QueryException: List has no rows for assignment to SObject
    ```
 
-2. Ouvrez le commentaire de déploiement de sa Pull Request. Il s'ouvre sur **⚠️ Deployed to
-   `integration`, but an action failed after the deployment** : l'org a les nouvelles métadonnées.
+2. Ouvrez le commentaire de déploiement de sa Pull Request. Il s'ouvre sur **❌ Nothing to deploy to
+   `integration`, but a post-deployment action failed** : sa Pull Request ne porte aucune
+   métadonnée, donc rien n'a été déployé et l'org n'a changé que par ce qu'ont fait les actions.
    Sous **❌ Failed action**, il montre la fin de la sortie du script, et sous **⏸️ Not run, waiting
    for the failed action** les deux autres
 3. Ouvrez le commentaire Deployment Actions de sa Pull Request. Il résume tout dans son verdict,
@@ -425,9 +433,9 @@ La DevOps Pipeline a d'abord besoin du pull et du rafraîchissement : le panneau
 la branche que vous avez récupérée, et le fichier d'actions de Mariia est arrivé sur `integration`
 avec son merge.
 
-Aucun des boutons ne relance le job de déploiement : les métadonnées sont déjà dans l'org, et un
-second déploiement ne ferait que refaire ce qui a marché. La bonne façon d'en sortir dépend de la
-raison de chaque échec :
+Aucun des boutons ne relance le job de déploiement : sa Pull Request ne porte aucune métadonnée, donc
+le job n'a lancé que ses actions, et le relancer ne ferait qu'échouer de la même façon. La bonne
+façon d'en sortir dépend de la raison de chaque échec :
 
 | Pourquoi elle a échoué                                   | Comment en sortir                               |
 |----------------------------------------------------------|-------------------------------------------------|
@@ -646,9 +654,13 @@ Quelque chose a changé entre les deux : l'org, ou un autre déploiement arrivé
 et vérifiez si quelqu'un a déployé à la main.
 
 **Le log dit "nothing to deploy".**
-Avec le delta désactivé, cela ne devrait pas arriver sur ce projet, parce que le package est déclaré
-et non calculé. Si cela arrive, vérifiez que `manifest/package.xml` est toujours dans la branche et
-liste toujours quelque chose.
+C'est attendu pour une Pull Request qui ne modifie aucune métadonnée, comme l'US-062 de Mariia : le
+log dit que le déploiement des métadonnées est sauté et que les actions de déploiement tournent
+quand même. Pour une Pull Request qui modifie des métadonnées, cela ne devrait pas arriver sur ce
+projet, parce que le package est déclaré et non calculé. Si cela arrive, vérifiez que
+`manifest/package.xml` est toujours dans la branche et liste toujours quelque chose. Pour déployer
+quand même une Pull Request qui ne modifie aucune métadonnée, écrivez `FORCE_DEPLOY` dans son titre
+ou sa description.
 
 **Le job n'a jamais démarré.**
 Le workflow ne se déclenche que sur les pushes vers des branches majeures. Vérifiez que le merge a
@@ -693,6 +705,7 @@ Welcome page > **Training: Level 3** > **Check my work**, puis choisissez le **L
 
 - [Déployer vers les orgs majeures](https://sfdx-hardis.cloudity.com/salesforce-devops-deploy-major-branches/)
 - [Les rouages de Smart Deploy](https://sfdx-hardis.cloudity.com/salesforce-devops-smart-deployment/)
+- [Les paramètres de la Danger Zone : pourquoi chacun n'est pas recommandé, et quand l'utiliser malgré tout](https://sfdx-hardis.cloudity.com/salesforce-devops-config-danger-zone/)
 - [Rattraper une action de déploiement en échec](https://sfdx-hardis.cloudity.com/salesforce-devops-work-on-user-story-deployment-actions/#recover-a-failed-action)
 
 [Suite : Lab 3.4 - Trois Pull Requests pour une release : revoir l'ordre de merge](3-4-merge-colliding-pull-requests.md){ .md-button .md-button--primary }
