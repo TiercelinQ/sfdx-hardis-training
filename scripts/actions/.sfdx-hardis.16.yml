@@ -1,0 +1,8 @@
+commandsPostDeploy:
+  - id: 96d114fa-3d35-4297-9bf9-5a5355bc3fc8
+    label: Load the handover checklist template items
+    type: data
+    command: ""
+    parameters:
+      sfdmuProject: HeliosHandoverRefData
+    context: process-deployment-only
